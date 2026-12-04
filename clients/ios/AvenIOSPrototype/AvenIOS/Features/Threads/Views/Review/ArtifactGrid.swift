@@ -1,12 +1,6 @@
 import AVKit
 import SwiftUI
 
-/// Loads an artifact's bytes for the thread on screen. The thread's view model provides it, so
-/// these views never reach the server themselves.
-struct ArtifactLoader: Sendable {
-    let load: @Sendable (String) async throws -> Data
-}
-
 extension EnvironmentValues {
     @Entry var artifactLoader: ArtifactLoader?
 }
@@ -98,9 +92,7 @@ struct ArtifactViewer: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.artifactLoader) private var loader
-    @State private var image: UIImage?
-    @State private var player: AVPlayer?
-    @State private var failure: String?
+    @State private var model = ArtifactViewerModel()
     @State private var zoom: CGFloat = 1
     @GestureState private var pinch: CGFloat = 1
 
@@ -118,18 +110,21 @@ struct ArtifactViewer: View {
                     }
                 }
         }
-        .task { await load() }
-        .onDisappear { player?.pause() }
+        .task(id: artifact) {
+            if let loader { await model.load(artifact, using: loader) }
+        }
+        .onDisappear { model.close() }
         .accessibilityIdentifier("artifactViewer")
     }
 
     @ViewBuilder
     private var content: some View {
-        if let failure {
+        switch model.state {
+        case .failed(let failure):
             StateView(title: "Couldn't load it", systemImage: "exclamationmark.triangle", message: Text(failure))
-        } else if let player {
+        case .video(let player):
             VideoPlayer(player: player)
-        } else if let image {
+        case .image(let image):
             Image(uiImage: image)
                 .resizable()
                 .scaledToFit()
@@ -143,29 +138,8 @@ struct ArtifactViewer: View {
                 .accessibilityLabel(artifact.spokenName)
                 .accessibilityHint("Pinch or double-tap to zoom")
                 .accessibilityIdentifier("artifactImage")
-        } else {
+        case .loading:
             ProgressView().tint(.white)
-        }
-    }
-
-    private func load() async {
-        guard let loader else { return }
-        do {
-            let data = try await loader.load(artifact.name)
-            if artifact.isVideo {
-                // AVPlayer cannot send the session's token, so the video plays from a local copy.
-                let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-                    .appendingPathExtension(artifact.mediaType == "video/webm" ? "webm" : "mp4")
-                try data.write(to: file)
-                player = AVPlayer(url: file)
-                player?.play()
-            } else if let decoded = UIImage(data: data) {
-                image = decoded
-            } else {
-                failure = "This file isn't an image the iPhone can show."
-            }
-        } catch {
-            failure = (error as? AvenError)?.message ?? AvenError.unknown.message
         }
     }
 }

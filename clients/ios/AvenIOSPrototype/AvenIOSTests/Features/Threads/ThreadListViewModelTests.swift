@@ -131,13 +131,18 @@ struct ThreadListViewModelTests {
         let suite = "test.unread.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
+        let store = UnreadThreadStore(defaults: defaults)
         let mock = makeMock(.liveUpdates)
         let id = MockFixtures.SessionID.rateLimiter
-        let original = ThreadListViewModel(service: mock, unreadDefaults: defaults)
+        let original = ThreadListViewModel(service: mock, unreadStore: store)
         await original.load()
         await original.observeEvents()
 
-        let reloaded = ThreadListViewModel(service: mock, unreadDefaults: defaults)
+        let scope = try #require(original.snapshotScope)
+        let legacyKey = "aven.threads.unread.\(scope.server)\n\(scope.viewerID)\n\(scope.organizationID ?? "")"
+        #expect(defaults.stringArray(forKey: legacyKey)?.contains(id) == true)
+
+        let reloaded = ThreadListViewModel(service: mock, unreadStore: store)
         await reloaded.load()
         let completed = try #require(reloaded.sessions.first { $0.id == id })
         #expect(reloaded.showsNew(completed))
@@ -145,7 +150,7 @@ struct ThreadListViewModelTests {
         reloaded.setOpenThread(id)
         #expect(!reloaded.showsNew(completed))
 
-        let afterReading = ThreadListViewModel(service: mock, unreadDefaults: defaults)
+        let afterReading = ThreadListViewModel(service: mock, unreadStore: store)
         await afterReading.load()
         #expect(!afterReading.showsNew(completed))
     }

@@ -27,9 +27,3 @@ struct UnreadThreads {
         ids.remove(id)
     }
 }
-
-extension ThreadListScope {
-    var unreadDefaultsKey: String {
-        "aven.threads.unread." + [server, viewerID, organizationID ?? ""].joined(separator: "\n")
-    }
-}

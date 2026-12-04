@@ -36,13 +36,13 @@ final class ThreadListViewModel {
     private(set) var connectionAttempt = 0
 
     private let service: any AvenService
-    private let unreadDefaults: UserDefaults?
+    private let unreadStore: UnreadThreadStore?
     private var unreadScope: ThreadListScope?
     private var openThreadID: String?
 
-    init(service: any AvenService, unreadDefaults: UserDefaults? = nil) {
+    init(service: any AvenService, unreadStore: UnreadThreadStore? = nil) {
         self.service = service
-        self.unreadDefaults = unreadDefaults
+        self.unreadStore = unreadStore
     }
 
     // MARK: - Derived state
@@ -255,15 +255,15 @@ final class ThreadListViewModel {
     private func restoreUnread(for scope: ThreadListScope?, hostID: String) {
         guard host?.id != hostID || unreadScope != scope else { return }
         unreadScope = scope
-        let stored = scope.flatMap { unreadDefaults?.stringArray(forKey: $0.unreadDefaultsKey) } ?? []
-        unreadThreads = UnreadThreads(ids: Set(stored))
+        let stored = scope.flatMap { unreadStore?.load(for: $0) } ?? []
+        unreadThreads = UnreadThreads(ids: stored)
     }
 
     private func updateUnread(_ update: (inout UnreadThreads) -> Void) {
         let previous = unreadThreads.ids
         update(&unreadThreads)
         if unreadThreads.ids != previous, let unreadScope {
-            unreadDefaults?.set(unreadThreads.ids.sorted(), forKey: unreadScope.unreadDefaultsKey)
+            unreadStore?.save(unreadThreads.ids, for: unreadScope)
         }
     }
 

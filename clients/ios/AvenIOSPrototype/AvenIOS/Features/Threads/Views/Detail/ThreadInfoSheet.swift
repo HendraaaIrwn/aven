@@ -6,7 +6,8 @@ import SwiftUI
 struct ThreadInfoSheet: View {
     let session: SessionSummary
     let thread: SessionThread
-    let service: any AvenService
+    let makeFilesModel: (ThreadFolder) -> ThreadFilesViewModel
+    let makeFileViewerModel: (ThreadFileRoute) -> ThreadFileViewerModel
 
     @Environment(\.dismiss) private var dismiss
     @Environment(ServerProfilesViewModel.self) private var profiles: ServerProfilesViewModel?
@@ -40,11 +41,11 @@ struct ThreadInfoSheet: View {
             .navigationTitle("Thread info")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: ThreadFolder.self) { folder in
-                ThreadFilesView(model: ThreadFilesViewModel(folder: folder, sessionID: session.id, service: service))
+                ThreadFilesView(model: makeFilesModel(folder))
             }
             .navigationDestination(for: ThreadFileRoute.self) { file in
                 ThreadFileViewer(
-                    model: ThreadFileViewerModel(file: file, sessionID: session.id, service: service),
+                    model: makeFileViewerModel(file),
                     onDone: { dismiss() }
                 )
             }
@@ -272,11 +273,17 @@ private extension BackgroundTask {
 }
 
 #if DEBUG
+@MainActor private func threadInfoPreview(session: SessionSummary, thread: SessionThread) -> ThreadInfoSheet {
+    let model = ThreadDetailViewModel(session: session, service: PreviewData.service())
+    return ThreadInfoSheet(
+        session: session, thread: thread,
+        makeFilesModel: model.makeFilesModel, makeFileViewerModel: model.makeFileViewerModel)
+}
+
 #Preview("Thread info") {
     Color.clear
         .sheet(isPresented: .constant(true)) {
-            ThreadInfoSheet(
-                session: PreviewData.running, thread: PreviewData.thread(for: PreviewData.running), service: PreviewData.service())
+            threadInfoPreview(session: PreviewData.running, thread: PreviewData.thread(for: PreviewData.running))
         }
         .previewChrome()
 }
@@ -289,7 +296,7 @@ private extension BackgroundTask {
     thread.context = ContextUsage(usedTokens: 0, windowTokens: 0)
     return Color.clear
         .sheet(isPresented: .constant(true)) {
-            ThreadInfoSheet(session: PreviewData.notStarted, thread: thread, service: PreviewData.service())
+            threadInfoPreview(session: PreviewData.notStarted, thread: thread)
         }
         .previewChrome()
 }
@@ -297,8 +304,7 @@ private extension BackgroundTask {
 #Preview("Thread info, AX3") {
     Color.clear
         .sheet(isPresented: .constant(true)) {
-            ThreadInfoSheet(
-                session: PreviewData.running, thread: PreviewData.thread(for: PreviewData.running), service: PreviewData.service())
+            threadInfoPreview(session: PreviewData.running, thread: PreviewData.thread(for: PreviewData.running))
         }
         .previewChrome()
         .dynamicTypeSize(.accessibility3)

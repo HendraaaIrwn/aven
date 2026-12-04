@@ -25,13 +25,9 @@ final class DiffSummaryViewModel {
     private weak var thread: ThreadDetailViewModel?
     private let service: any AvenService
 
-    init(sessionId: String, service: any AvenService) {
+    init(sessionId: String, service: any AvenService, thread: ThreadDetailViewModel? = nil) {
         self.sessionId = sessionId
         self.service = service
-    }
-
-    convenience init(thread: ThreadDetailViewModel) {
-        self.init(sessionId: thread.session.id, service: thread.service)
         self.thread = thread
     }
 

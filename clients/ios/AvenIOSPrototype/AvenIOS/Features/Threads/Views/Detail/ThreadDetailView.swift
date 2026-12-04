@@ -18,10 +18,6 @@ struct ThreadDetailView: View {
     @FocusState private var composerFocused: Bool
     @State private var suggestionEditorFocused = false
 
-    init(session: SessionSummary, service: any AvenService, home: ThreadListViewModel? = nil) {
-        self.init(model: ThreadDetailViewModel(session: session, service: service, home: home))
-    }
-
     init(model: ThreadDetailViewModel) {
         _model = State(initialValue: model)
     }
@@ -44,7 +40,12 @@ struct ThreadDetailView: View {
             .toolbar(.hidden, for: .tabBar)
             .sheet(isPresented: $showsInfo) {
                 if let thread = model.thread {
-                    ThreadInfoSheet(session: model.session, thread: thread, service: model.service)
+                    ThreadInfoSheet(
+                        session: model.session,
+                        thread: thread,
+                        makeFilesModel: model.makeFilesModel,
+                        makeFileViewerModel: model.makeFileViewerModel
+                    )
                 }
             }
             .sheet(isPresented: $showsModelPicker, onDismiss: restoreComposerFocus) {
@@ -83,11 +84,10 @@ struct ThreadDetailView: View {
                 Text("The agent stops. You can continue the thread later.")
             }
             .sheet(item: $checksPullRequest) { pullRequest in
-                PullRequestChecksView(
-                    model: PullRequestChecksViewModel(pullRequest: pullRequest, sessionId: model.session.id, service: model.service))
+                PullRequestChecksView(model: model.makePullRequestChecksModel(for: pullRequest))
             }
             .sheet(isPresented: $showsChanges) {
-                DiffSummaryView(model: DiffSummaryViewModel(thread: model))
+                DiffSummaryView(model: model.makeDiffSummaryModel())
             }
             .confirmationDialog("Stop the run?", isPresented: $confirmsStop, titleVisibility: .visible) {
                 Button("Stop the run", role: .destructive) {
@@ -422,35 +422,35 @@ private struct JumpToLatestButton: View {
 #if DEBUG
 #Preview("Question with choices") {
     NavigationStack {
-        ThreadDetailView(session: PreviewData.waitingOnQuestion, service: PreviewData.service())
+        ThreadDetailView(model: .init(session: PreviewData.waitingOnQuestion, service: PreviewData.service()))
     }
     .previewChrome()
 }
 
 #Preview("Secret request") {
     NavigationStack {
-        ThreadDetailView(session: PreviewData.waitingOnSecret, service: PreviewData.service())
+        ThreadDetailView(model: .init(session: PreviewData.waitingOnSecret, service: PreviewData.service()))
     }
     .previewChrome()
 }
 
 #Preview("Running") {
     NavigationStack {
-        ThreadDetailView(session: PreviewData.running, service: PreviewData.service())
+        ThreadDetailView(model: .init(session: PreviewData.running, service: PreviewData.service()))
     }
     .previewChrome()
 }
 
 #Preview("Not started") {
     NavigationStack {
-        ThreadDetailView(session: PreviewData.notStarted, service: PreviewData.service())
+        ThreadDetailView(model: .init(session: PreviewData.notStarted, service: PreviewData.service()))
     }
     .previewChrome()
 }
 
 #Preview("Idle with pull request") {
     NavigationStack {
-        ThreadDetailView(session: PreviewData.idle, service: PreviewData.service())
+        ThreadDetailView(model: .init(session: PreviewData.idle, service: PreviewData.service()))
     }
     .previewChrome()
 }
@@ -459,7 +459,7 @@ private struct JumpToLatestButton: View {
     let service = PreviewData.service(.offline)
     let home = ThreadListViewModel(service: service)
     return NavigationStack {
-        ThreadDetailView(session: PreviewData.idle, service: service, home: home)
+        ThreadDetailView(model: .init(session: PreviewData.idle, service: service, home: home))
     }
     .previewChrome()
     .task { await home.refresh() }
@@ -467,14 +467,14 @@ private struct JumpToLatestButton: View {
 
 #Preview("Failed") {
     NavigationStack {
-        ThreadDetailView(session: PreviewData.failed, service: PreviewData.service())
+        ThreadDetailView(model: .init(session: PreviewData.failed, service: PreviewData.service()))
     }
     .previewChrome()
 }
 
 #Preview("Live run") {
     NavigationStack {
-        ThreadDetailView(session: PreviewData.running, service: PreviewData.service(.liveUpdates))
+        ThreadDetailView(model: .init(session: PreviewData.running, service: PreviewData.service(.liveUpdates)))
     }
     .previewChrome()
 }
@@ -492,7 +492,7 @@ private struct JumpToLatestButton: View {
 #Preview("Long title, AX3") {
     var session = PreviewData.idle
     session.title = "Tighten the landing page copy and make every heading fit on one line on small phones"
-    return NavigationStack { ThreadDetailView(session: session, service: PreviewData.service()) }
+    return NavigationStack { ThreadDetailView(model: .init(session: session, service: PreviewData.service())) }
         .previewChrome()
         .dynamicTypeSize(.accessibility3)
 }

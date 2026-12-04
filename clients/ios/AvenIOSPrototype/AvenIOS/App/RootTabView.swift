@@ -14,7 +14,7 @@ struct RootTabView: View {
     init(container: DependencyContainer) {
         service = container.avenService
         signInService = container.signInService
-        let home = ThreadListViewModel(service: container.avenService, unreadDefaults: container.unreadDefaults)
+        let home = ThreadListViewModel(service: container.avenService, unreadStore: container.unreadStore)
         _threadsModel = State(initialValue: home)
         _activityModel = State(
             initialValue: ActivityViewModel(home: home, service: container.avenService, botChatService: container.botChatService))
@@ -38,7 +38,7 @@ struct RootTabView: View {
                         case .projects:
                             ProjectsView(home: threadsModel, service: service)
                         case .detail(let session):
-                            ThreadDetailView(session: session, service: service, home: threadsModel)
+                            ThreadDetailView(model: ThreadDetailViewModel(session: session, service: service, home: threadsModel))
                         }
                     }
             }

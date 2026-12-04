@@ -16,16 +16,8 @@ struct SecretFormSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var values: [String: String] = [:]
+    @State private var draft = SecretDraft()
     @State private var scope: SecretScope = .project
-
-    private var answers: [InputAnswer] {
-        pending.questions.map {
-            InputAnswer(questionId: $0.id, value: (values[$0.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
-        }
-    }
-
-    private var isComplete: Bool { answers.allSatisfy { !$0.value.isEmpty } }
 
     var body: some View {
         NavigationStack {
@@ -65,7 +57,7 @@ struct SecretFormSheet: View {
         .presentationDetents([.large])
         .presentationBackground(Color.aven.background)
         .interactiveDismissDisabled(isSending)
-        .onDisappear { values = [:] }
+        .onDisappear { draft = SecretDraft() }
         .accessibilityIdentifier("secretFormSheet")
     }
 
@@ -89,7 +81,7 @@ struct SecretFormSheet: View {
         }
         .accessibilityElement(children: .combine)
         if isCreatedByViewer {
-            SecureField("Paste it here", text: Binding(get: { values[question.id] ?? "" }, set: { values[question.id] = $0 }))
+            SecureField("Paste it here", text: Binding(get: { draft.values[question.id] ?? "" }, set: { draft.values[question.id] = $0 }))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .privacySensitive()
@@ -157,10 +149,12 @@ struct SecretFormSheet: View {
                 if isSending {
                     ProgressView().accessibilityLabel("Saving the secret")
                 } else {
+                    let answers = draft.answers(for: pending.questions)
                     Button("Save") {
+                        guard let answers else { return }
                         Task { if await onSave(answers, scope) { dismiss() } }
                     }
-                    .disabled(!isComplete)
+                    .disabled(answers == nil)
                     .accessibilityHint("Stores the secret and lets the agent continue")
                     .accessibilityIdentifier("secretSave")
                 }

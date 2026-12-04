@@ -8,7 +8,7 @@ final class DependencyContainer {
     let remoteService: RemoteAvenService?
     /// The sign-in screen's service: the real server, or the mock that signs `avenService` in.
     let signInService: any SignInService
-    let unreadDefaults: UserDefaults?
+    let unreadStore: UnreadThreadStore?
     let botChatService: (any BotChatService)?
     let notificationSettings: NotificationSettingsModel
 
@@ -16,14 +16,14 @@ final class DependencyContainer {
         avenService: any AvenService,
         remoteService: RemoteAvenService? = nil,
         signInService: (any SignInService)? = nil,
-        unreadDefaults: UserDefaults? = nil,
+        unreadStore: UnreadThreadStore? = nil,
         botChatService: (any BotChatService)? = nil,
         notificationSettings: NotificationSettingsModel = NotificationSettingsModel()
     ) {
         self.avenService = avenService
         self.remoteService = remoteService
         self.signInService = signInService ?? remoteService ?? MockSignInService(scenario: .signedOut)
-        self.unreadDefaults = unreadDefaults
+        self.unreadStore = unreadStore
         self.botChatService = botChatService
         self.notificationSettings = notificationSettings
     }
@@ -45,7 +45,7 @@ final class DependencyContainer {
     static func makeDefault(defaults: UserDefaults = .standard) -> DependencyContainer {
         guard let scenarioName = defaults.string(forKey: "mockScenario") else {
             let remote = RemoteAvenService()
-            return DependencyContainer(avenService: remote, remoteService: remote, unreadDefaults: defaults)
+            return DependencyContainer(avenService: remote, remoteService: remote, unreadStore: UnreadThreadStore(defaults: defaults))
         }
 
         let scenario = MockScenario(rawValue: scenarioName) ?? .happy
@@ -72,7 +72,7 @@ final class DependencyContainer {
         )
         let notificationFixture = defaults.string(forKey: "mockNotifications").flatMap(MockNotificationSettings.init(rawValue:))
         return DependencyContainer(
-            avenService: service, signInService: signIn, unreadDefaults: isUITesting ? nil : defaults,
+            avenService: service, signInService: signIn, unreadStore: isUITesting ? nil : UnreadThreadStore(defaults: defaults),
             botChatService: scenario == .happy ? botChat : nil,
             notificationSettings: (notificationFixture ?? .unsupported).makeModel()
         )

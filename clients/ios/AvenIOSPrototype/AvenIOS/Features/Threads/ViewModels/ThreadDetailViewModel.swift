@@ -61,7 +61,7 @@ final class ThreadDetailViewModel {
         var failure: String?
     }
 
-    /// For the screens this one opens (Changes).
+    // Shared with the composer extensions.
     let service: any AvenService
     private let home: ThreadListViewModel?
     private var connectionFailure: ThreadReadOnlyReason?
